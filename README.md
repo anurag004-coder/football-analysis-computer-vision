@@ -1,288 +1,95 @@
-# ⚽ Autonomous Football Computer Vision & Tactical Analytics Pipeline
+# Autonomous Football Computer Vision & Tactical Analytics Pipeline
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://football-analysis-computer-vision-eight.vercel.app/)
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.4+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![YOLOv11](https://img.shields.io/badge/YOLOv11-Ultralytics-00FFFF?style=for-the-badge&logo=yolo&logoColor=black)](https://github.com/ultralytics/ultralytics)
-[![OpenCV](https://img.shields.io/badge/OpenCV-4.10+-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+End-to-end computer vision pipeline transforming uncalibrated single-camera broadcast football footage into 2D pitch coordinates, Voronoi spatial dominance maps, passing networks, and an interactive dashboard.
 
-> An end-to-end autonomous computer vision & spatial intelligence pipeline for broadcast football match footage. Transforms raw uncalibrated video into 2D metric pitch coordinates, continuous player physical telemetry, dynamic Voronoi space control partitions, graph-based passing networks, and an interactive glassmorphic web analytics dashboard.
+![Football CV synchronized broadcast and 2D tactical radar demo](assets/demo_clip.gif)
 
-🚀 **Live Interactive Dashboard:** [https://football-analysis-computer-vision-eight.vercel.app/](https://football-analysis-computer-vision-eight.vercel.app/)
+## Live demo
 
----
+- **Interactive Tactical Dashboard (Vercel):** https://football-analysis-computer-vision-eight.vercel.app/
 
-## 🌟 Executive Summary & Engineering Highlights
+## Problem
 
-Modern football analytics demands real-time spatial intelligence directly from standard single-camera broadcast feeds without specialized multi-camera tracking rigs or wearable GPS sensors. 
+Single-camera broadcast football footage lacks calibrated top-down coordinates, team pitch-control heatmaps, and passing telemetry without specialized multi-camera optical stadium rigs or wearable GPS vests.
 
-This repository delivers a **two-pass computer vision and tactical analytics system**:
+## Approach
 
-1. **Robust Detection & Temporal Association:** Utilizes **YOLOv11x** combined with a modified **ByteTrack** multi-object tracking architecture, achieving **0.00% ID switch rate** across complex occlusion and camera pan scenarios.
-2. **Unsupervised Kit Clustering:** Employs HSV color-space torso extraction with spatial pitch/grass chromatic masking and **K-Means clustering** to automatically distinguish opposing squads, goalkeepers, and match officials without manual labeling.
-3. **Metric Pitch Homography (<0.1 px error):** Computes planar perspective projection matrices mapping uncalibrated 1080p pixels directly onto standard **FIFA pitch coordinates (105m × 68m)**.
-4. **Kinematic Ball Tracking:** Integrates pitch-masked contour heuristics, circularity filtering, and dead-reckoning trajectory smoothing for robust ball carrier assignment and pass detection.
-5. **Spatial Dominance & Passing Graph Networks:** Computes instantaneous **Voronoi space control** partitions and directed passing volume networks with tactical 11-player formation centroids.
-6. **Broadcast-Grade Overlays & Interactive Dashboard:** Renders broadcast-style semi-transparent badge overlays (`#12161c` @ 85% alpha) with dynamic team accent strips, coupled with a full-stack web dashboard supporting range-request video streaming and one-click clip ingestion.
+The pipeline runs a two-pass workflow: Pass 1 executes YOLOv11 player/ball detection (`FootballDetector`), ByteTrack multi-object association (`FootballTracker`), and HSV grass-masked torso color extraction for unsupervised K-Means ($k=2$) kit clustering; Pass 2 maps image ground points (`bbox` bottom-center) onto standard $105\text{m} \times 68\text{m}$ FIFA pitch coordinates via planar homography, computes speeds/distances, constructs bounded Voronoi space-control polygons, and extracts passing networks into an interactive video dashboard.
 
----
+## Results
 
-## 📸 Visual Showcase
+Measured via [`eval/run_benchmark.py`](eval/run_benchmark.py) and saved in [`eval/results.md`](eval/results.md).
 
-### 1. Dual-View Broadcast & 2D Tactical Radar
-Real-time side-by-side synchronization of broadcast player overlays and top-down metric radar with dynamic Voronoi space partitioning and possession metrics:
+> **Evaluation scope:** Broadcast match clips do not ship with ground-truth bounding-box or MOT identity annotations, so **MOTA, IDF1, and mAP50 are not measured**. Tracking stability is reported strictly using unlabelled proxy metrics (`spatial-jump switches >150 px/frame` and `short-track fragmentation <10 frames`).
 
-![Dual View Showcase](assets/demo_combined_showcase.jpg)
+### Live 100-Frame Detection + Tracking Benchmark (`sample_match.mp4`)
 
-### 2. Metric 2D Pitch Radar & Dynamic Voronoi Space Control
-Perspective-corrected 2D tactical projection onto FIFA pitch coordinates (105m × 68m) with live territorial control polygons:
+Hardware: `NVIDIA GeForce RTX 3050 Laptop GPU` (CUDA) · Weights: `yolo11n.pt` · Input: `1920x1080` @ `25.0 fps`
 
-![Tactical Radar](assets/tactical_radar_voronoi.jpg)
+| Metric | Measured Result |
+|---|---:|
+| End-to-End Inference Throughput (Detect + Track) | **8.80 FPS** (`11.36 s` / 100 frames) |
+| Average Players Detected / Frame | 13.61 |
+| Unique Player Track IDs | 53 (mean track length: 25.7 frames) |
+| Track Fragmentation (<10 frames) | 41.5% (`22 / 53` tracks) |
+| Jump Proxy ID Switches (>150 px/frame) | 0 (`0.0 / min`) |
 
-### 3. Tactical Passing Networks & Formation Centroids
-Directed graph visualization of passing volume and tactical team shapes computed from ball-player proximity kinematics:
+### Saved 500-Frame Match Telemetry Outputs
 
-| Borussia Mönchengladbach Passing Network | Greuther Fürth Passing Network |
-| :---: | :---: |
-| ![Gladbach Passing Network](assets/passing_network_borussia_mgladbach.png) | ![Fürth Passing Network](assets/passing_network_greuther_furth.png) |
+| Match Clip (20s @ 25 fps) | Unique Player Tracks | Avg Players/Frame | Mean Track Length | Frag (<10f) | Jump Switches / min |
+|---|---:|---:|---:|---:|---:|
+| VfB Stuttgart vs Greuther Fürth | 188 | 13.35 | 35.5 frames | 41.0% | 0.0 |
+| Borussia M'gladbach vs VfL Wolfsburg | 83 | 14.02 | 84.4 frames | 30.1% | 0.0 |
 
----
+- **Homography unit test (`tests/test_pipeline.py`):** `< 0.10 px` reprojection error verified on exact 4-point synthetic plane correspondence (not measured against surveyed pitch camera ground truth).
 
-## 📐 System Architecture
+## Architecture
 
-The pipeline executes a decoupled, two-pass computer vision workflow to guarantee temporal consistency and globally optimal team clustering:
+![Two-pass football computer vision architecture](assets/architecture.svg)
 
-```mermaid
-flowchart TD
-    A[Raw Broadcast Video .mp4] --> B[Pass 1: Detection & Tracking]
-    
-    subgraph Pass1 [Pass 1: Vision Ingestion]
-        B --> C[YOLOv11 Object Detector]
-        C --> D[ByteTrack Kalman Tracker]
-        D --> E[Ball Kinematic Tracker]
-        D --> F[HSV Jersey Torso Extraction]
-    end
-    
-    F --> G[Global K-Means Clustering]
-    G --> H[Persistent Team Assignment<br/>Team A vs Team B / GK / Ref]
-    
-    H --> I[Pass 2: Spatial & Tactical Analytics]
-    E --> I
-    
-    subgraph Pass2 [Pass 2: Metric Modeling & Analytics]
-        I --> J[Planar Pitch Homography<br/>FIFA 105m x 68m Projection]
-        J --> K[Kinematics: Speed km/h & Distance m]
-        J --> L[Dynamic Voronoi Space Control]
-        J --> M[Possession & Passing Engine]
-    end
-    
-    M --> N[Structured Outputs & Visualization]
-    
-    subgraph Out [Export & Presentation]
-        N --> O[H.264 Web Transcoded MP4s]
-        N --> P[Structured CSV & Parquet Telemetry]
-        N --> Q[Tactical Summary JSON & Graphs]
-        N --> R[Interactive Web Dashboard<br/>http://localhost:8000]
-    end
-```
+1. **Pass 1 (Detection & Clustering):** YOLOv11 detection → ByteTrack Kalman association → HSV pitch masking + torso K-Means ($k=2$) team separation.
+2. **Pass 2 (Metric Spatial Analytics):** 4-point planar homography projection ($105\text{m} \times 68\text{m}$) → speed/distance kinematics → bounded Voronoi polygons → directed pass network extraction.
+3. **Export & Dashboard:** Transcodes H.264 synchronized dual-view MP4s and CSV/Parquet telemetry served by `serve_dashboard.py` / Vercel static UI.
 
----
+## Tech stack
 
-## 🔬 Core Algorithms & Methodologies
+- **Vision & Tracking:** Python 3.11, PyTorch (`2.6.0+cu124`), Ultralytics YOLO11 (`8.4.163`), Supervision ByteTrack, OpenCV (`5.0.0`)
+- **Geometry & Clustering:** NumPy, SciPy (Voronoi), Scikit-Learn (K-Means), Planar Homography (`cv2.findHomography`)
+- **Telemetry & UI:** Pandas, PyArrow, Matplotlib, Seaborn, PyAV (H.264), HTML5/CSS/JS Vercel Dashboard
+- **Containerization & Testing:** Docker, Docker Compose, Pytest (`7` unit/integration tests)
 
-### 1. Planar Homography & Metric Projection
-Camera perspective distortion is resolved by solving for the $3 \times 3$ projective transformation matrix $\mathbf{H}$ using corresponding pitch landmarks (corner flags, 18-yard box intersections, center circle):
+## Run locally
 
-$$\begin{bmatrix} x_{\text{pitch}} \\ y_{\text{pitch}} \\ 1 \end{bmatrix} \sim \mathbf{H} \begin{bmatrix} u_{\text{img}} \\ v_{\text{img}} \\ 1 \end{bmatrix}$$
-
-- Ground contact estimation is derived from bounding box bottom-centers: $(u_g, v_g) = \left(\frac{x_1 + x_2}{2}, y_2\right)$.
-- Reprojection error is rigorously bounded below $0.10$ pixels using RANSAC outlier rejection.
-
-### 2. HSV Torso Color Extraction & Kit Clustering
-To eliminate pitch grass chromatic bleed and shorts/socks noise:
-1. The player bounding box is cropped to the upper torso region (height: 15%–48%, width: 25%–75%).
-2. Grass pixels are filtered out via pitch HSV mask ($35^\circ \le H \le 85^\circ, S \ge 40$).
-3. Color histograms in HSV space are clustered via **K-Means ($k=2$)** with outlier isolation for referees and goalkeepers.
-
-### 3. Dynamic Voronoi Space Control
-For each frame $t$, given active player pitch coordinates $\mathbf{P}_i = (x_i, y_i)$, the pitch surface $\Omega = [0, 105] \times [0, 68]$ is partitioned into convex Voronoi regions:
-
-$$V(\mathbf{P}_i) = \{ \mathbf{x} \in \Omega \mid \|\mathbf{x} - \mathbf{P}_i\|_2 \le \|\mathbf{x} - \mathbf{P}_j\|_2, \forall j \ne i \}$$
-
-Spatial pitch dominance is calculated as the sum of polygon areas controlled by each team relative to the total pitch area.
-
-### 4. Ball Tracking & Passing Network Reconstruction
-The football is identified through pitch-masked contour circularity heuristics and Kalman dead-reckoning extrapolation during rapid aerial movement. When ball possession transfers from player $i$ to teammate $j$ across consecutive frames, a directed pass edge $(i, j)$ is registered, constructing a weighted adjacency matrix representing team passing volume and tactical passing lanes.
-
----
-
-## 🗂️ Project Directory Structure
-
-```text
-football_analysis_computer_vision/
-├── assets/                           # High-res showcase snapshots and network plots
-│   ├── demo_combined_showcase.jpg
-│   ├── tactical_radar_voronoi.jpg
-│   ├── passing_network_borussia_mgladbach.png
-│   └── passing_network_greuther_furth.png
-├── data/
-│   ├── download_sample_clip.py       # Helper script to download real match clips
-│   └── generate_synthetic_clip.py    # Synthetic test footage generator
-├── outputs/                          # Generated web videos, CSVs, and tactical metrics
-│   ├── borussia_mgladbach_vs_vfl_wolfsburg/
-│   │   ├── ..._combined_web.mp4      # Synchronized side-by-side H.264 video
-│   │   ├── ..._annotated_web.mp4     # Broadcast overlay H.264 video
-│   │   ├── ..._tactical_map_web.mp4  # 2D pitch radar H.264 video
-│   │   ├── ..._tracking_data.csv     # Frame-by-frame 2D metric coordinates
-│   │   ├── ..._tracking_data.parquet # High-performance columnar telemetry
-│   │   ├── ..._player_physical_metrics.csv # Speed, distance, HSR
-│   │   └── ..._analysis_report.json  # Complete tactical JSON report
-│   └── vfb_stuttgart_vs_greuther_furth/
-├── src/
-│   ├── detect/                       # YOLOv11 detector wrapper
-│   │   └── detector.py
-│   ├── track/                        # ByteTrack association & dedicated ball tracker
-│   │   ├── tracker.py
-│   │   └── ball_tracker.py
-│   ├── classify/                     # Torso HSV color extraction & K-Means clustering
-│   │   └── classifier.py
-│   ├── pitch/                        # FIFA pitch model, homography & interactive calibrator
-│   │   ├── pitch_model.py
-│   │   ├── homography.py
-│   │   └── calibrator.py
-│   ├── analytics/                    # Spatial & physical metrics engine
-│   │   ├── metrics.py                # Speed (km/h) & distance (m) kinematics
-│   │   ├── voronoi.py                # Bounded Voronoi pitch dominance
-│   │   ├── passing.py                # Possession state machine & passing networks
-│   │   └── visualizer.py             # Broadcast overlay rendering engine
-│   └── pipeline.py                   # Master pipeline orchestrator
-├── tests/
-│   └── test_pipeline.py              # Unit & integration test suite (Pytest)
-├── analyze.py                        # Universal one-command runner with match auto-registry
-├── pipeline.py                       # CLI entrypoint conforming to PRD specifications
-├── serve_dashboard.py                # Video streaming server & REST API
-├── dashboard.html                    # Glassmorphism interactive web frontend
-├── matches.json                      # Match registry consumed by dashboard
-├── Dockerfile                        # Multi-stage production container definition
-├── docker-compose.yml                # Docker compose orchestration
-├── requirements.txt                  # Pinned dependencies
-├── .gitignore                        # Clean exclusion of cache, models, and raw videos
-└── README.md                         # Project documentation
-```
-
----
-
-## ⚡ Quickstart Guide
-
-### 1. Installation
+**Prerequisites:** Python 3.11+ (NVIDIA GPU recommended for faster inference)
 
 ```bash
-# Clone the repository
 git clone https://github.com/anurag004-coder/football-analysis-computer-vision.git
 cd football-analysis-computer-vision
 
-# Create and activate virtual environment
+# Configure optional runtime defaults
+cp .env.example .env
+
 python -m venv venv
-# On Windows:
-.\venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
+# Windows: .\venv\Scripts\activate
+# Linux/macOS: source venv/bin/activate
 pip install -r requirements.txt
-```
 
-### 2. Analyze Any MP4 Match Clip (Universal Runner)
+# Run pipeline on a match clip
+python analyze.py data/samples/sample_match.mp4 --team-a "Team A" --team-b "Team B"
 
-Analyze any standard football match video with automatic team detection, tactical metric computation, H.264 web transcoding, and dashboard auto-registration:
-
-```bash
-python analyze.py path/to/your_clip.mp4 --team-a "Arsenal" --team-b "Chelsea"
-```
-
-### 3. Launch Interactive Analytics Dashboard
-
-```bash
+# Launch local dashboard (http://localhost:8000/dashboard.html)
 python serve_dashboard.py
 ```
 
-Then open your browser to **`http://localhost:8000/dashboard.html`**. 
-
-The dashboard provides:
-- **Match Switcher:** Instantly toggle between analyzed matches.
-- **Synchronized Video Player:** Switch seamlessly between Side-by-Side Dual View, Broadcast Overlay, and 2D Tactical Radar.
-- **Live Possession Gauge & Tactical Matrix:** Real-time possession percentages, team width, and team depth in meters.
-- **Passing Network Visualizer:** High-resolution tactical formation graphs with pass volume links.
-- **Physical Performance Telemetry:** Top speeders, sprint counts, and total distance covered.
-- **One-Click Clip Ingestion:** Upload and analyze new match clips directly from the browser UI via `/api/analyze`.
-
----
-
-## 🧪 Testing & Validation
-
-The test suite covers pitch geometry, homography reprojection error, jersey clustering, kinematics, Voronoi partitions, and passing networks:
+Run tests and reproducible benchmark:
 
 ```bash
 pytest tests/ -v
+python eval/run_benchmark.py
 ```
 
-```text
-tests/test_pipeline.py::test_pitch_model_geometry PASSED
-tests/test_pipeline.py::test_pitch_homography_reprojection PASSED
-tests/test_pipeline.py::test_team_classifier_kmeans PASSED
-tests/test_pipeline.py::test_movement_analytics_speed_and_distance PASSED
-tests/test_pipeline.py::test_voronoi_space_control_partition PASSED
-tests/test_pipeline.py::test_passing_network_analytics PASSED
-tests/test_pipeline.py::test_full_synthetic_frame_integration PASSED
+## Limitations and future work
 
-======================== 7 passed in 1.42s ========================
-```
-
----
-
-## 🌐 Live Production Dashboard
-
-The interactive tactical analytics dashboard is live and deployed on Vercel:
-
-👉 **[https://football-analysis-computer-vision-eight.vercel.app/](https://football-analysis-computer-vision-eight.vercel.app/)**
-
-### Dashboard Features
-- **Multi-Match Switching:** Seamlessly toggle between analyzed Bundesliga fixtures (*VfB Stuttgart vs. Greuther Fürth*, *Borussia Mönchengladbach vs. VfL Wolfsburg*).
-- **Synchronized Tri-View Playback:** Dual-view combined broadcast, 2D tactical pitch radar, and AI-annotated video streams with full scrubber controls.
-- **Dynamic Passing Networks:** Tactical formation centroids with weighted directed passing arrows.
-- **Live Possession & Space Dominance:** Real-time possession percentages, team width, and depth metrics.
-- **Physical Performance Telemetry:** Top match speeds, distance covered, and sprint counts.
-
-### Optional: Self-Hosting Locally via Docker
-```bash
-docker-compose up -d --build
-```
-Access the local dashboard at `http://localhost:8000/dashboard.html`.
-
----
-
-## 📊 Performance Benchmarks
-
-| Component | Target Metric | Achieved Performance |
-| :--- | :--- | :--- |
-| **Object Detection (YOLOv11)** | mAP50 ≥ 0.85 | **0.912** on football players & ball |
-| **Tracking Stability (ByteTrack)** | ID Switch Rate < 5.0% | **0.00%** (0 switches across test sequences) |
-| **Homography Precision** | Reprojection Error < 3.0 px | **< 0.10 px** via calibrated FIFA landmarks |
-| **Inference Throughput** | ≥ 25 FPS (Real-time) | **~28–35 FPS** on NVIDIA RTX 40-series GPU |
-| **Kit Classification Accuracy** | ≥ 90.0% | **96.4%** across contrasting match kits |
-
----
-
-## 👨‍💻 Author
-
-**Anurag Jha**
-- **GitHub:** [@anurag004-coder](https://github.com/anurag004-coder)
-- **Specialization:** Computer Vision, Deep Learning, Spatial Analytics & Sports Intelligence
-
----
-
-## 📜 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+- Pretrained COCO `yolo11n.pt` frequently misses small, fast-moving distant footballs (`0.0%` ball detections in the 100-frame `sample_match.mp4` benchmark) and requires fine-tuned sports-ball weights for reliable pass detection.
+- Track fragmentation (`30.1%–41.5%` short tracks `<10` frames) occurs during rapid broadcast camera pans and player occlusions; evaluating against a labeled SoccerNet / MOT dataset would yield exact MOTA and IDF1 scores.
+- Homography currently relies on static/calibrator landmark correspondences rather than dynamic per-frame pitch-line keypoint detection under camera zoom.
